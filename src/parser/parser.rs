@@ -31,7 +31,7 @@ fn is_ident_char(c: char) -> bool {
 
 fn parse_ident(input: &str) -> IResult<&str, String> {
     let check_reserved = |s: String| {
-        if s == "let" || s == "in" || s == "defn" {
+        if s == "let" || s == "in" {
             Err("reserved keyword")
         } else {
             Ok(s)
