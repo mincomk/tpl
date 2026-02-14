@@ -1,29 +1,35 @@
 use tpl::*;
 
+struct Add;
+
+impl ExternFunction for Add {
+    fn call(&self, arg: Value) -> Value {
+        if let Value::Tuple(args) = arg {
+            if args.len() == 2 {
+                if let (Value::Int(a), Value::Int(b)) = (&args[0], &args[1]) {
+                    return Value::Int(a + b);
+                }
+            }
+        }
+        panic!("Invalid arguments for add");
+    }
+}
+
 fn main() {
-    let p = Expr::Let {
-        bindings: vec![
-            (
-                LHS::Normal("x".to_string()),
-                Expr::LitStr("hello".to_string()),
-            ),
-            (
-                LHS::Normal("y".to_string()),
-                Expr::Tuple(vec![Expr::Var("x".to_string()), Expr::Var("x".to_string())]),
-            ),
-        ],
-        body: Box::new(Expr::App {
-            func: Box::new(Expr::Var("concat".to_string())),
-            arg: Box::new(Expr::Var("y".to_string())),
-        }),
-    };
+    let code = "let add = \\x y -> add2 (x, y) in add 3 4";
+
+    let (_, ast) = parser::parser::parse_full(code).unwrap_or_else(|e| {
+        panic!("Failed to parse code: {:?}", e);
+    });
+
+    let p = Expr::from(ast);
 
     let mut sym_table = SymbolTable::new();
-    let to_uppercase_id = sym_table.add_extern_symbol(
-        "concat".to_string(),
+    let add_id = sym_table.add_extern_symbol(
+        "add2".to_string(),
         Type::Func(
-            Box::new(Type::Tuple(vec![Type::Str, Type::Str])),
-            Box::new(Type::Str),
+            Box::new(Type::Tuple(vec![Type::Int, Type::Int])),
+            Box::new(Type::Int),
         ),
     );
     let resolved = resolve(&p, &mut sym_table).unwrap();
@@ -37,6 +43,9 @@ fn main() {
     println!("Substitutions: {:#?}", solver.substitutions);
 
     let mut runtime = Runtime::new();
+    runtime
+        .memory
+        .insert(add_id, Value::Extern(ExternFunctionWrapper::from(Add)));
 
     let r = eval(&mut runtime, resolved).unwrap();
     println!("Result: {:#?}", r);
